@@ -438,11 +438,13 @@ func (c *Client) update(original, target ResourceList, force, threeWayMerge bool
 
 		if err := info.Get(); err != nil {
 			c.Log("Unable to get obj %q, err: %s", info.Name, err)
+			updateErrors = append(updateErrors, err.Error())
 			continue
 		}
 		annotations, err := metadataAccessor.Annotations(info.Object)
 		if err != nil {
 			c.Log("Unable to get annotations on %q, err: %s", info.Name, err)
+			updateErrors = append(updateErrors, err.Error())
 		}
 		if annotations != nil && annotations[ResourcePolicyAnno] == KeepPolicy {
 			c.Log("Skipping delete of %q due to annotation [%s=%s]", info.Name, ResourcePolicyAnno, KeepPolicy)
@@ -450,9 +452,13 @@ func (c *Client) update(original, target ResourceList, force, threeWayMerge bool
 		}
 		if err := deleteResource(info, metav1.DeletePropagationBackground); err != nil {
 			c.Log("Failed to delete %q, err: %s", info.ObjectName(), err)
+			updateErrors = append(updateErrors, err.Error())
 			continue
 		}
 		res.Deleted = append(res.Deleted, info)
+	}
+	if len(updateErrors) != 0 {
+		return res, errors.New(strings.Join(updateErrors, " && "))
 	}
 	return res, nil
 }
